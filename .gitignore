@@ -1,0 +1,35 @@
+#Python bytecodes and caches
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+#Virtual Environments
+venv/
+.venv/
+env/
+
+#Packaging and buildout options
+build/
+dist/
+*.egg-info/
+
+#Secrets and local config
+.env
+config.local.*
+
+#Debug output
+*.log
+
+#OS Clutter
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+#Editor and IDE folders
+.vscode/
+.idea/
+
+#Add other folders to .gitignore as needed (i.e., screenshot folders, notes, etc.)

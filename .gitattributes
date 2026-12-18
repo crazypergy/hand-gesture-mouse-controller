@@ -1,0 +1,25 @@
+#Auto-detect text files and normalize line endings to LF on commit
+* text=auto
+
+#Explicitly enforce LF on checkout for scripts and web/code files
+*.sh text eol=lf
+*.py text eol=lf
+*.js text eol=lf
+
+#Explicitly enforce CRLF on checkout for Windows-specific files
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+#Prevent Git from modifying binary files
+*.png binary
+*.jpg binary
+*.pdf binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.mp4 binary
+*.mov binary
+*.task binary
+*.tflite binary
