@@ -2,6 +2,8 @@ import mediapipe as mp
 import cv2
 import time
 import math
+import pyautogui
+
 
 BaseOptions = mp.tasks.BaseOptions
 HandLandmarker = mp.tasks.vision.HandLandmarker
@@ -13,6 +15,45 @@ options = HandLandmarkerOptions(
     running_mode=VisionRunningMode.VIDEO,
     num_hands=1,
 )
+
+# --- cursor control settings (outline, not active yet) ---
+# Turn off the corner fail-safe feature
+pyautogui.FAILSAFE = False
+
+# Turn off the pause after each PyAutoGUI call
+pyautogui.PAUSE = 0
+
+# --- cursor control constants (outline, not active yet) ---
+# ACTIVE BOX: the part of the camera frame your hand moves in, as fractions of time
+# Edit these values to change the active box size and position
+BOX_LEFT = 0.2
+BOX_RIGHT = 0.8
+BOX_TOP = 0.2
+BOX_BOTTOM = 0.8
+
+# Cursor smoothing factor: how much to blend the new position with the previous one (0.0 to 1.0)
+SMOOTHING = 0.2
+
+# --- helper: hand position -> screen position (outline, not active yet) ---
+
+def hand_to_screen(landmark, screen_width, screen_height):
+    # Get the x and y coordinates of the landmark (0 to 1 across the frame)
+    x = landmark.x
+    y = landmark.y
+
+    # Rescale from the active box to 0-1: (value - box_start) / (box_end - box_start)
+    x_rescaled = (x - BOX_LEFT) / (BOX_RIGHT - BOX_LEFT)
+    y_rescaled = (y - BOX_TOP) / (BOX_BOTTOM - BOX_TOP)
+
+    # Clamp the rescaled values to 0-1, so the cursor doesn't go off-screen
+    x_clamped = max(0, min(1, x_rescaled))
+    y_clamped = max(0, min(1, y_rescaled))
+
+    # Multiply by screen width / height, converts to int
+    screen_x = int(x_clamped * screen_width)
+    screen_y = int(y_clamped * screen_height)
+
+    return screen_x, screen_y
 
 #is_finger_extended test
 def is_finger_extended(landmarks, tip_index, joint_index):
@@ -64,6 +105,12 @@ def main():
             return
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 480)
+
+        # --- cursor control: get the screen size once ---
+        screen_width, screen_height = pyautogui.size()
+
+        previous_x, previous_y = None, None
+
         # Read frames from the camera
         while True:
             ret, frame = cap.read()
@@ -90,16 +137,36 @@ def main():
             height, width, _ = frame.shape
 
             if result.hand_landmarks:
-                for hand_landmarks in result.hand_landmarks:
-                        
+                for hand_landmarks in result.hand_landmarks:    
                     #Identify the gesture based on the detected landmarks
                     gesture = identify_gesture(hand_landmarks)
                     # Display the identified gesture on the frame
                     cv2.putText(frame, gesture, (10, 30), cv2.FONT_HERSHEY_SIMPLEX, 1, (0, 255, 0), 2,)
+
+                    # --- cursor control: move the cursor only while pointing (outline) ---
+                   
+                    if gesture == "Pointing":
+                        screen_x, screen_y = hand_to_screen(hand_landmarks[5], screen_width, screen_height)
+                
+                        # Smooth the cursor movement by blending the new position with the previous one    
+                        if previous_x is None:
+                            smooth_x, smooth_y = screen_x, screen_y
+                        else:
+                            smooth_x = previous_x + SMOOTHING * (screen_x - previous_x)
+                            smooth_y = previous_y + SMOOTHING * (screen_y - previous_y)
+                        previous_x, previous_y = smooth_x, smooth_y
+                        pyautogui.moveTo(int(smooth_x), int(smooth_y))
+                    else:
+                        previous_x, previous_y = None, None
+
                     for landmark in hand_landmarks:
                         x = int(landmark.x * width)
                         y = int(landmark.y * height)
                         cv2.circle(frame, (x, y), 4, (0, 255, 0), -1)
+                    else:
+                        previous_x, previous_y = None, None
+            else:
+                previous_x, previous_y = None, None
 
             # Display the frame
             cv2.imshow('Hand Landmarker', frame)
